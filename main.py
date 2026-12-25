@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.params import Body
 from pydantic import BaseModel
 from typing import Optional
+from random import randrange
 
 app = FastAPI()
 
@@ -13,6 +14,12 @@ class Post(BaseModel):
     rating: Optional[int] = None
 
 
+my_posts = [
+    {"id": 1, "title": "title of post 1", "content": "content of post 1"},
+    {"id": 2, "title": "title of post 2", "content": "content of post 2"},
+]
+
+
 @app.get("/")
 async def root():
     return {"message": "Hello World"}
@@ -20,11 +27,27 @@ async def root():
 
 @app.get("/posts")
 def get_posts():
-    return {"data": "This is your posts"}
+    return {"data": my_posts}
 
 
 @app.post("/posts")
 def create_posts(post: Post):
-    print(post)
-    print(post.model_dump())
-    return {"new_post": f"title: {post.title} content: {post.content}"}
+    post_dict = post.model_dump()
+    post_dict["id"] = randrange(0, 1000000)
+    my_posts.append(post_dict)
+    return {"data": post_dict}
+
+
+def find_post(id: int):
+    for post in my_posts:
+        if post["id"] == id:
+            return post
+    return None
+
+
+@app.get("/posts/{id}")
+def get_post(id: int):
+    post = find_post(id)
+    if post is not None:
+        return {"data": post}
+    return {"error": "Post not found"}

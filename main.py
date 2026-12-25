@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from fastapi.params import Body
 from pydantic import BaseModel
 from typing import Optional
@@ -46,8 +46,9 @@ def find_post(id: int):
 
 
 @app.get("/posts/{id}")
-def get_post(id: int):
+def get_post(id: int, response: Response):
     post = find_post(id)
-    if post is not None:
-        return {"data": post}
-    return {"error": "Post not found"}
+    if not post:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return {"error": "Post not found"}
+    return {"data": post}

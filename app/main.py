@@ -1,8 +1,14 @@
 from fastapi import FastAPI, Response, status, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from fastapi import Depends
 import psycopg2
 from psycopg2.extras import RealDictCursor
 import time
+from . import models
+from .database import engine, get_db
+
+models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
@@ -34,6 +40,12 @@ while True:
 @app.get("/")
 async def root():
     return {"message": "Hello World"}
+
+
+@app.get("/sqlalchemy")
+def test_posts(db: Session = Depends(get_db)):
+    posts = db.query(models.Post).all()
+    return {"data": posts}
 
 
 @app.get("/posts")

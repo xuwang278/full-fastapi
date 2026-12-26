@@ -3,6 +3,9 @@ from fastapi.params import Body
 from pydantic import BaseModel
 from typing import Optional
 from random import randrange
+import psycopg2
+from psycopg2.extras import RealDictCursor
+import time
 
 app = FastAPI()
 
@@ -13,10 +16,22 @@ class Post(BaseModel):
     published: bool = True
 
 
-my_posts = [
-    {"id": 1, "title": "title of post 1", "content": "content of post 1"},
-    {"id": 2, "title": "title of post 2", "content": "content of post 2"},
-]
+while True:
+    try:
+        conn = psycopg2.connect(
+            host="localhost",
+            database="full-fastapi",
+            user="postgres",
+            password="5512",
+            cursor_factory=RealDictCursor,
+        )
+        cursor = conn.cursor()
+        print("Database connection was successful!")
+        break
+    except Exception as error:
+        print("Connecting to database failed")
+        print("Error:", error)
+        time.sleep(2)
 
 
 @app.get("/")

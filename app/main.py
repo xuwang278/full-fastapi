@@ -1,34 +1,12 @@
 from fastapi import FastAPI, Response, status, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from fastapi import Depends
-import psycopg2
-from psycopg2.extras import RealDictCursor
-import time
 from . import models, schema, utils
 from .database import engine, get_db
 
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
-
-
-# while True:
-#     try:f
-#         conn = psycopg2.connect(
-#             host="localhost",
-#             database="full-fastapi",
-#             user="postgres",
-#             password="5512",
-#             cursor_factory=RealDictCursor,
-#         )
-#         cursor = conn.cursor()
-#         print("Database connection was successful!")
-#         break
-#     except Exception as error:
-#         print("Connecting to database failed")
-#         print("Error:", error)
-#         time.sleep(2)
 
 
 @app.get("/")
@@ -47,12 +25,6 @@ def get_posts(db: Session = Depends(get_db)):
 @app.post("/posts", status_code=status.HTTP_201_CREATED, response_model=schema.Post)
 def create_posts(post: schema.PostCreate, db: Session = Depends(get_db)):
     post_dict = post.model_dump()
-    # cursor.execute(
-    #     "INSERT INTO posts (title, content, published) VALUES (%s, %s, %s) RETURNING *",
-    #     (post_dict["title"], post_dict["content"], post_dict["published"]),
-    # )  # do not use f-strings for SQL queries; use parameterized queries to prevent SQL injection
-    # new_post = cursor.fetchone()
-    # conn.commit()  # commit the transaction to save the new post to the database
     new_post = models.Post(**post_dict)
     db.add(new_post)
     db.commit()
@@ -62,10 +34,6 @@ def create_posts(post: schema.PostCreate, db: Session = Depends(get_db)):
 
 @app.get("/posts/{id}", response_model=schema.Post)
 def get_post(id: int, db: Session = Depends(get_db)):
-    # cursor.execute(
-    #     "SELECT * FROM posts WHERE id = %s", (str(id),)
-    # )  # keep the `,` to make it a tuple
-    # post = cursor.fetchone()
     post = db.query(models.Post).filter(models.Post.id == id).first()
     if not post:
         raise HTTPException(
@@ -76,14 +44,11 @@ def get_post(id: int, db: Session = Depends(get_db)):
 
 @app.delete("/posts/{id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_post(id: int, db: Session = Depends(get_db)):
-    # cursor.execute("DELETE FROM posts WHERE id = %s RETURNING *", (str(id),))
-    # deleted_post = cursor.fetchone()
     deleted_post = db.query(models.Post).filter(models.Post.id == id).first()
     if deleted_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
-    # conn.commit()
     db.delete(deleted_post)
     db.commit()
     return Response(
@@ -94,17 +59,11 @@ def delete_post(id: int, db: Session = Depends(get_db)):
 @app.put("/posts/{id}")
 def update_post(id: int, post: schema.PostCreate, db: Session = Depends(get_db)):
     post_dict = post.model_dump()
-    # cursor.execute(
-    #     "UPDATE posts SET title = %s, content = %s, published = %s WHERE id = %s RETURNING *",
-    #     (post_dict["title"], post_dict["content"], post_dict["published"], str(id)),
-    # )
-    # updated_post = cursor.fetchone()
     updated_post = db.query(models.Post).filter(models.Post.id == id).first()
     if updated_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
-    # conn.commit()
     for key, value in post_dict.items():
         setattr(updated_post, key, value)
     db.commit()

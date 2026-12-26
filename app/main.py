@@ -19,22 +19,22 @@ class Post(BaseModel):
     published: bool = True
 
 
-while True:
-    try:
-        conn = psycopg2.connect(
-            host="localhost",
-            database="full-fastapi",
-            user="postgres",
-            password="5512",
-            cursor_factory=RealDictCursor,
-        )
-        cursor = conn.cursor()
-        print("Database connection was successful!")
-        break
-    except Exception as error:
-        print("Connecting to database failed")
-        print("Error:", error)
-        time.sleep(2)
+# while True:
+#     try:
+#         conn = psycopg2.connect(
+#             host="localhost",
+#             database="full-fastapi",
+#             user="postgres",
+#             password="5512",
+#             cursor_factory=RealDictCursor,
+#         )
+#         cursor = conn.cursor()
+#         print("Database connection was successful!")
+#         break
+#     except Exception as error:
+#         print("Connecting to database failed")
+#         print("Error:", error)
+#         time.sleep(2)
 
 
 @app.get("/")
@@ -42,37 +42,37 @@ async def root():
     return {"message": "Hello World"}
 
 
-@app.get("/sqlalchemy")
-def test_posts(db: Session = Depends(get_db)):
+@app.get("/posts")
+def get_posts(db: Session = Depends(get_db)):
+    # cursor.execute("SELECT * FROM posts")
+    # posts = cursor.fetchall()
     posts = db.query(models.Post).all()
     return {"data": posts}
 
 
-@app.get("/posts")
-def get_posts():
-    cursor.execute("SELECT * FROM posts")
-    posts = cursor.fetchall()
-    return {"data": posts}
-
-
 @app.post("/posts", status_code=status.HTTP_201_CREATED)
-def create_posts(post: Post):
+def create_posts(post: Post, db: Session = Depends(get_db)):
     post_dict = post.model_dump()
-    cursor.execute(
-        "INSERT INTO posts (title, content, published) VALUES (%s, %s, %s) RETURNING *",
-        (post_dict["title"], post_dict["content"], post_dict["published"]),
-    )  # do not use f-strings for SQL queries; use parameterized queries to prevent SQL injection
-    new_post = cursor.fetchone()
-    conn.commit()  # commit the transaction to save the new post to the database
+    # cursor.execute(
+    #     "INSERT INTO posts (title, content, published) VALUES (%s, %s, %s) RETURNING *",
+    #     (post_dict["title"], post_dict["content"], post_dict["published"]),
+    # )  # do not use f-strings for SQL queries; use parameterized queries to prevent SQL injection
+    # new_post = cursor.fetchone()
+    # conn.commit()  # commit the transaction to save the new post to the database
+    new_post = models.Post(**post_dict)
+    db.add(new_post)
+    db.commit()
+    db.refresh(new_post)
     return {"data": new_post}
 
 
 @app.get("/posts/{id}")
-def get_post(id: int):
-    cursor.execute(
-        "SELECT * FROM posts WHERE id = %s", (str(id),)
-    )  # keep the `,` to make it a tuple
-    post = cursor.fetchone()
+def get_post(id: int, db: Session = Depends(get_db)):
+    # cursor.execute(
+    #     "SELECT * FROM posts WHERE id = %s", (str(id),)
+    # )  # keep the `,` to make it a tuple
+    # post = cursor.fetchone()
+    post = db.query(models.Post).filter(models.Post.id == id).first()
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
@@ -81,30 +81,38 @@ def get_post(id: int):
 
 
 @app.delete("/posts/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_post(id: int):
-    cursor.execute("DELETE FROM posts WHERE id = %s RETURNING *", (str(id),))
-    deleted_post = cursor.fetchone()
+def delete_post(id: int, db: Session = Depends(get_db)):
+    # cursor.execute("DELETE FROM posts WHERE id = %s RETURNING *", (str(id),))
+    # deleted_post = cursor.fetchone()
+    deleted_post = db.query(models.Post).filter(models.Post.id == id).first()
     if deleted_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
-    conn.commit()
+    # conn.commit()
+    db.delete(deleted_post)
+    db.commit()
     return Response(
         status_code=status.HTTP_204_NO_CONTENT
     )  # Don't send anything back to the client
 
 
 @app.put("/posts/{id}")
-def update_post(id: int, post: Post):
+def update_post(id: int, post: Post, db: Session = Depends(get_db)):
     post_dict = post.model_dump()
-    cursor.execute(
-        "UPDATE posts SET title = %s, content = %s, published = %s WHERE id = %s RETURNING *",
-        (post_dict["title"], post_dict["content"], post_dict["published"], str(id)),
-    )
-    updated_post = cursor.fetchone()
+    # cursor.execute(
+    #     "UPDATE posts SET title = %s, content = %s, published = %s WHERE id = %s RETURNING *",
+    #     (post_dict["title"], post_dict["content"], post_dict["published"], str(id)),
+    # )
+    # updated_post = cursor.fetchone()
+    updated_post = db.query(models.Post).filter(models.Post.id == id).first()
     if updated_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
-    conn.commit()
+    # conn.commit()
+    for key, value in post_dict.items():
+        setattr(updated_post, key, value)
+    db.commit()
+    db.refresh(updated_post)
     return {"data": updated_post}

@@ -5,7 +5,7 @@ from fastapi import Depends
 import psycopg2
 from psycopg2.extras import RealDictCursor
 import time
-from . import models, schema
+from . import models, schema, utils
 from .database import engine, get_db
 
 models.Base.metadata.create_all(bind=engine)
@@ -110,3 +110,42 @@ def update_post(id: int, post: schema.PostCreate, db: Session = Depends(get_db))
     db.commit()
     db.refresh(updated_post)
     return updated_post
+
+
+@app.post("/users", status_code=status.HTTP_201_CREATED, response_model=schema.UserOut)
+def create_user(user: schema.UserCreate, db: Session = Depends(get_db)):
+    hashed_password = utils.hash(user.password)
+    user.password = hashed_password
+    user_dict = user.model_dump()
+    new_user = models.User(**user_dict)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
+
+
+@app.get("/users", response_model=list[schema.UserOut])
+def get_users(db: Session = Depends(get_db)):
+    return db.query(models.User).all()
+
+
+@app.get("/users/{id}", response_model=schema.UserOut)
+def get_user(id: int, db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    return user
+
+
+@app.delete("/users/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(id: int, db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    db.delete(user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

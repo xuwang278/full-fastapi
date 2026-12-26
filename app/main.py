@@ -41,34 +41,29 @@ async def root():
 
 @app.get("/posts")
 def get_posts():
-    return {"data": my_posts}
+    cursor.execute("SELECT * FROM posts")
+    posts = cursor.fetchall()
+    return {"data": posts}
 
 
 @app.post("/posts", status_code=status.HTTP_201_CREATED)
 def create_posts(post: Post):
     post_dict = post.model_dump()
-    post_dict["id"] = randrange(0, 1000000)
-    my_posts.append(post_dict)
-    return {"data": post_dict}
-
-
-def find_post(id: int):
-    for post in my_posts:
-        if post["id"] == id:
-            return post
-    return None
-
-
-def find_index_post(id: int):
-    for index, post in enumerate(my_posts):
-        if post["id"] == id:
-            return index
-    return None
+    cursor.execute(
+        "INSERT INTO posts (title, content, published) VALUES (%s, %s, %s) RETURNING *",
+        (post_dict["title"], post_dict["content"], post_dict["published"]),
+    )  # do not use f-strings for SQL queries; use parameterized queries to prevent SQL injection
+    new_post = cursor.fetchone()
+    conn.commit()  # commit the transaction to save the new post to the database
+    return {"data": new_post}
 
 
 @app.get("/posts/{id}")
 def get_post(id: int):
-    post = find_post(id)
+    cursor.execute(
+        "SELECT * FROM posts WHERE id = %s", (str(id),)
+    )  # keep the `,` to make it a tuple
+    post = cursor.fetchone()
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
@@ -78,12 +73,13 @@ def get_post(id: int):
 
 @app.delete("/posts/{id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_post(id: int):
-    index = find_index_post(id)
-    if index is None:
+    cursor.execute("DELETE FROM posts WHERE id = %s RETURNING *", (str(id),))
+    deleted_post = cursor.fetchone()
+    if deleted_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
-    my_posts.pop(index)
+    conn.commit()
     return Response(
         status_code=status.HTTP_204_NO_CONTENT
     )  # Don't send anything back to the client
@@ -91,12 +87,15 @@ def delete_post(id: int):
 
 @app.put("/posts/{id}")
 def update_post(id: int, post: Post):
-    index = find_index_post(id)
-    if index is None:
+    post_dict = post.model_dump()
+    cursor.execute(
+        "UPDATE posts SET title = %s, content = %s, published = %s WHERE id = %s RETURNING *",
+        (post_dict["title"], post_dict["content"], post_dict["published"], str(id)),
+    )
+    updated_post = cursor.fetchone()
+    if updated_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
-    post_dict = post.model_dump()
-    post_dict["id"] = id
-    my_posts[index] = post_dict
-    return {"data": post_dict}
+    conn.commit()
+    return {"data": updated_post}

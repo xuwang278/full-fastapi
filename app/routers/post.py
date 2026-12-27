@@ -1,5 +1,6 @@
 from fastapi import Response, status, HTTPException, Depends, APIRouter
 from sqlalchemy.orm import Session
+from app import oauth2
 from .. import models, schema
 from ..database import get_db
 
@@ -14,8 +15,12 @@ def get_posts(db: Session = Depends(get_db)):
     return posts
 
 
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=schema.Post)
-def create_posts(post: schema.PostCreate, db: Session = Depends(get_db)):
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=schema.Post)
+def create_posts(
+    post: schema.PostCreate,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(oauth2.get_current_user),
+):
     post_dict = post.model_dump()
     new_post = models.Post(**post_dict)
     db.add(new_post)

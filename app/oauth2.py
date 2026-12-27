@@ -34,6 +34,9 @@ def verify_access_token(token: str, credentials_exception):
     return token_data
 
 
+# The client sends an Authorization: Bearer <token> header. FastAPI uses
+# oauth2_scheme to extract the token and pass it here; the validated result is
+# then injected into create_posts without the endpoint passing the token itself.
 def get_current_user(token: str = Depends(oauth2_scheme)):
     """Return the current user's token data (e.g. {"id": "123"}), raising 401 if the token is invalid."""
     credentials_exception = HTTPException(

@@ -8,7 +8,10 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 
 
 @router.get("", response_model=list[schema.Post])
-def get_posts(db: Session = Depends(get_db)):
+def get_posts(
+    db: Session = Depends(get_db),
+    user_id: str = Depends(oauth2.get_current_user),
+):
     # cursor.execute("SELECT * FROM posts")
     # posts = cursor.fetchall()
     posts = db.query(models.Post).all()
@@ -19,6 +22,11 @@ def get_posts(db: Session = Depends(get_db)):
 def create_posts(
     post: schema.PostCreate,
     db: Session = Depends(get_db),
+    # During login, the app checks the username and password. If either is invalid,
+    # it won't issue a token.
+    # When creating a post, FastAPI runs get_current_user first, even if user_id
+    # is unused. It validates the token and reads the ID, but does not check the
+    # database again. A deleted user's token may still be accepted until it expires.
     user_id: str = Depends(oauth2.get_current_user),
 ):
     post_dict = post.model_dump()
@@ -30,7 +38,11 @@ def create_posts(
 
 
 @router.get("/{id}", response_model=schema.Post)
-def get_post(id: int, db: Session = Depends(get_db)):
+def get_post(
+    id: int,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(oauth2.get_current_user),
+):
     post = db.query(models.Post).filter(models.Post.id == id).first()
     if not post:
         raise HTTPException(
@@ -40,7 +52,11 @@ def get_post(id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_post(id: int, db: Session = Depends(get_db)):
+def delete_post(
+    id: int,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(oauth2.get_current_user),
+):
     deleted_post = db.query(models.Post).filter(models.Post.id == id).first()
     if deleted_post is None:
         raise HTTPException(
@@ -54,7 +70,12 @@ def delete_post(id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{id}")
-def update_post(id: int, post: schema.PostCreate, db: Session = Depends(get_db)):
+def update_post(
+    id: int,
+    post: schema.PostCreate,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(oauth2.get_current_user),
+):
     post_dict = post.model_dump()
     updated_post = db.query(models.Post).filter(models.Post.id == id).first()
     if updated_post is None:

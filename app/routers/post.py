@@ -27,8 +27,9 @@ def create_posts(
     # When creating a post, FastAPI runs get_current_user first, even if user_id
     # is unused. It validates the token and reads the ID, but does not check the
     # database again. A deleted user's token may still be accepted until it expires.
-    user_id: str = Depends(oauth2.get_current_user),
+    current_user: models.User = Depends(oauth2.get_current_user),
 ):
+    print(current_user.email)
     post_dict = post.model_dump()
     new_post = models.Post(**post_dict)
     db.add(new_post)
@@ -41,7 +42,7 @@ def create_posts(
 def get_post(
     id: int,
     db: Session = Depends(get_db),
-    user_id: str = Depends(oauth2.get_current_user),
+    current_user: models.User = Depends(oauth2.get_current_user),
 ):
     post = db.query(models.Post).filter(models.Post.id == id).first()
     if not post:
@@ -55,7 +56,7 @@ def get_post(
 def delete_post(
     id: int,
     db: Session = Depends(get_db),
-    user_id: str = Depends(oauth2.get_current_user),
+    current_user: models.User = Depends(oauth2.get_current_user),
 ):
     deleted_post = db.query(models.Post).filter(models.Post.id == id).first()
     if deleted_post is None:
@@ -74,7 +75,7 @@ def update_post(
     id: int,
     post: schema.PostCreate,
     db: Session = Depends(get_db),
-    user_id: str = Depends(oauth2.get_current_user),
+    current_user: models.User = Depends(oauth2.get_current_user),
 ):
     post_dict = post.model_dump()
     updated_post = db.query(models.Post).filter(models.Post.id == id).first()

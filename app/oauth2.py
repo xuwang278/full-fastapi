@@ -2,7 +2,8 @@ from jose import JWTError, jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from datetime import datetime, timedelta, timezone
-from . import schema
+from . import schema, database, models
+from sqlalchemy.orm import Session
 
 # openssl rand -hex 32
 SECRET_KEY = "2390e073a195c9580c84cd8bc747b4de65169851056489a70cdc13b3898a0a51"
@@ -37,7 +38,9 @@ def verify_access_token(token: str, credentials_exception):
 # The client sends an Authorization: Bearer <token> header. FastAPI uses
 # oauth2_scheme to extract the token and pass it here; the validated result is
 # then injected into create_posts without the endpoint passing the token itself.
-def get_current_user(token: str = Depends(oauth2_scheme)):
+def get_current_user(
+    token: str = Depends(oauth2_scheme), db: Session = Depends(database.get_db)
+):
     """Return the current user's token data (e.g. {"id": "123"}), raising 401 if the token is invalid."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -45,4 +48,7 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
         headers={"WWW-Authenticate": "Bearer"},
     )
     token_data = verify_access_token(token, credentials_exception)
-    return token_data
+    user = db.query(models.User).filter(models.User.id == token_data.id).first()
+    if user is None:
+        raise credentials_exception
+    return user

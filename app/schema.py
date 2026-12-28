@@ -52,6 +52,7 @@ class Post(PostBase):
 
 
 class PostOut(BaseModel):
+    # Field name matches the SQLAlchemy result key; the type is the Post schema.
     Post: Post
     votes: int
 

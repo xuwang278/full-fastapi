@@ -4,11 +4,12 @@ from fastapi.security import OAuth2PasswordBearer
 from datetime import datetime, timedelta, timezone
 from . import schema, database, models
 from sqlalchemy.orm import Session
+from .config import settings
 
 # openssl rand -hex 32
-SECRET_KEY = "2390e073a195c9580c84cd8bc747b4de65169851056489a70cdc13b3898a0a51"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 300
+SECRET_KEY = settings.secret_key
+ALGORITHM = settings.algorithm
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 

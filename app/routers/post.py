@@ -1,5 +1,6 @@
 from fastapi import Response, status, HTTPException, Depends, APIRouter
 from typing import Optional
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app import oauth2
 from .. import models, schema
@@ -8,7 +9,7 @@ from ..database import get_db
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
 
-@router.get("", response_model=list[schema.Post])
+@router.get("", response_model=list[schema.PostOut])
 def get_posts(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(oauth2.get_current_user),
@@ -22,14 +23,25 @@ def get_posts(
     # posts = (
     #     db.query(models.Post).filter(models.Post.owner_id == current_user.id).all()
     # )  # return all posts belonging to the current user
-    posts = (
-        db.query(models.Post)
+
+    # posts = (
+    #     db.query(models.Post)
+    #     .filter(models.Post.title.contains(search))
+    #     .limit(limit)
+    #     .offset(skip)
+    #     .all()
+    # )  # return all posts, regardless of owner
+    results = (
+        db.query(
+            models.Post, func.count(models.Vote.post_id).label("votes")
+        )  # besides columns in Post table, add a new column votes
+        .join(models.Vote, models.Vote.post_id == models.Post.id, isouter=True)
+        .group_by(models.Post.id)
         .filter(models.Post.title.contains(search))
         .limit(limit)
         .offset(skip)
-        .all()
-    )  # return all posts, regardless of owner
-    return posts
+    ).all()
+    return results
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=schema.Post)
@@ -51,13 +63,22 @@ def create_posts(
     return new_post
 
 
-@router.get("/{id}", response_model=schema.Post)
+@router.get("/{id}", response_model=schema.PostOut)
 def get_post(
     id: int,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(oauth2.get_current_user),
 ):
-    post = db.query(models.Post).filter(models.Post.id == id).first()
+    # post = db.query(models.Post).filter(models.Post.id == id).first()
+    post = (
+        db.query(
+            models.Post, func.count(models.Vote.post_id).label("votes")
+        )  # besides columns in Post table, add a new column votes
+        .join(models.Vote, models.Vote.post_id == models.Post.id, isouter=True)
+        .group_by(models.Post.id)
+        .filter(models.Post.id == id)
+    ).first()
+
     if not post:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"

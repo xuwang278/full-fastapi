@@ -10,11 +10,12 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 @router.get("", response_model=list[schema.Post])
 def get_posts(
     db: Session = Depends(get_db),
-    user_id: str = Depends(oauth2.get_current_user),
+    current_user: models.User = Depends(oauth2.get_current_user),
 ):
-    # cursor.execute("SELECT * FROM posts")
-    # posts = cursor.fetchall()
-    posts = db.query(models.Post).all()
+    # posts = (
+    #     db.query(models.Post).filter(models.Post.owner_id == current_user.id).all()
+    # )  # return all posts belonging to the current user
+    posts = db.query(models.Post).all()  # return all posts, regardless of owner
     return posts
 
 
@@ -48,6 +49,12 @@ def get_post(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
         )
+    # Only allow the owner of the post to view it
+    # if post.owner_id != current_user.id:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_403_FORBIDDEN,
+    #         detail="Not authorized to view this post",
+    #     )
     return post
 
 
@@ -61,6 +68,11 @@ def delete_post(
     if deleted_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
+    if deleted_post.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to delete this post",
         )
     db.delete(deleted_post)
     db.commit()
@@ -81,6 +93,11 @@ def update_post(
     if updated_post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
+    if updated_post.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to update this post",
         )
     for key, value in post_dict.items():
         setattr(updated_post, key, value)

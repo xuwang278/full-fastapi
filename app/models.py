@@ -1,5 +1,6 @@
 from .database import Base
 from sqlalchemy import Column, Integer, String, Boolean, TIMESTAMP, text, ForeignKey
+from sqlalchemy.orm import relationship
 
 
 class Post(Base):
@@ -15,6 +16,9 @@ class Post(Base):
     owner_id = Column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
+    owner = relationship(
+        "User"
+    )  # fetch user information from the User model; reference to the User model not table name
 
 
 class User(Base):

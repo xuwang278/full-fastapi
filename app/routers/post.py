@@ -29,9 +29,8 @@ def create_posts(
     # database again. A deleted user's token may still be accepted until it expires.
     current_user: models.User = Depends(oauth2.get_current_user),
 ):
-    print(current_user.email)
     post_dict = post.model_dump()
-    new_post = models.Post(**post_dict)
+    new_post = models.Post(**post_dict, owner_id=current_user.id)
     db.add(new_post)
     db.commit()
     db.refresh(new_post)

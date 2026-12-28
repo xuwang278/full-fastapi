@@ -1,4 +1,5 @@
 from fastapi import Response, status, HTTPException, Depends, APIRouter
+from typing import Optional
 from sqlalchemy.orm import Session
 from app import oauth2
 from .. import models, schema
@@ -11,11 +12,23 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 def get_posts(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(oauth2.get_current_user),
+    limit: int = 10,  # query parameter to limit the number of posts returned
+    # e.g. set limit=5 to return at most 5 posts
+    skip: int = 0,  # query parameter to skip the first N posts (e.g. each page returns limit=10 posts, on the 2nd page, set skip=10, on the 3rd page, set skip=20.)
+    search: Optional[
+        str
+    ] = "",  # e.g. set search="fastapi" to return posts whose titles contain "fastapi"
 ):
     # posts = (
     #     db.query(models.Post).filter(models.Post.owner_id == current_user.id).all()
     # )  # return all posts belonging to the current user
-    posts = db.query(models.Post).all()  # return all posts, regardless of owner
+    posts = (
+        db.query(models.Post)
+        .filter(models.Post.title.contains(search))
+        .limit(limit)
+        .offset(skip)
+        .all()
+    )  # return all posts, regardless of owner
     return posts
 
 

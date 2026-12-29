@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi[all]>=0.168.4",
     "passlib[bcrypt]>=1.9.6",
     "psycopg2-binary>=2.9.13",

@@ -1,0 +1,39 @@
+services:
+  api:
+    build: . # create image from Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOSTNAME: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_USERNAME: ${DATABASE_USERNAME}
+      SECRET_KEY: ${SECRET_KEY}
+      ALGORITHM: ${ALGORITHM}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+      WATCHFILES_FORCE_POLLING: "true" # enable file watching in Docker for --reload
+    volumes:
+      - ./:/user/src/app:ro # sync the current directory into the container (read only)
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload # overwrite the default CMD in the Dockerfile
+    ports:
+      - "8000:8000"
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USERNAME}
+    volumes:
+      - postgres-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres-db:

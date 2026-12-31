@@ -22,7 +22,13 @@ class BankAccount:
         self.balance += amount
 
     def withdraw(self, amount: float) -> None:
+        if amount > self.balance:
+            raise InsufficientFunds("Insufficient funds")
         self.balance -= amount
 
     def collect_interest(self, rate: float) -> None:
         self.balance += self.balance * rate
+
+
+class InsufficientFunds(Exception):
+    pass

@@ -1,7 +1,14 @@
 # name of the file needs to be prefixed with test_ for pytest to discover it
 import pytest
 
-from app.calculations import add, subtract, multiply, divide, BankAccount
+from app.calculations import (
+    add,
+    subtract,
+    multiply,
+    divide,
+    BankAccount,
+    InsufficientFunds,
+)
 
 
 # a fixture is a function that runs before a test
@@ -66,3 +73,19 @@ def test_deposit(bank_account):
 def test_collect_interest(bank_account):
     bank_account.collect_interest(0.1)
     assert round(bank_account.balance, 6) == 55.0
+
+
+@pytest.mark.parametrize(
+    "deposit, withdraw, expected",
+    [(200, 100, 100), (50, 40, 10), (1200, 600, 600)],
+)
+def test_bank_transaction(zero_balance_account, deposit, withdraw, expected):
+    zero_balance_account.deposit(deposit)
+    zero_balance_account.withdraw(withdraw)
+    assert zero_balance_account.balance == expected
+
+
+def test_withdraw_insufficient_funds(bank_account):
+    with pytest.raises(InsufficientFunds):
+        bank_account.withdraw(100)
+    # assert bank_account.balance == 50

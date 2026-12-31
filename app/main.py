@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from . import models
 from .database import engine
 from .routers import post, user, auth, vote
@@ -25,6 +25,6 @@ app.include_router(vote.router)
 models.Base.metadata.create_all(bind=engine)
 
 
-@app.get("/")
+@app.get("/", status_code=status.HTTP_200_OK)
 async def root():
-    return {"message": "Hello World!!!!!!!!!!"}
+    return {"message": "Hello World!"}

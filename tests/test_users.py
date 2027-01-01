@@ -18,7 +18,7 @@ SQLALCHEMY_DATABASE_URL = (
 engine = create_engine(SQLALCHEMY_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=engine)  # create all tables for the test database
 
 
 def override_get_db():
@@ -29,6 +29,9 @@ def override_get_db():
         db.close()
 
 
+# The create_user endpoint uses db: Session = Depends(get_db).
+# During tests, FastAPI uses override_get_db instead, which uses
+# TestingSessionLocal to connect to the database whose name ends in "_test".
 app.dependency_overrides[get_db] = override_get_db
 
 

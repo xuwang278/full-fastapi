@@ -2,7 +2,6 @@ from fastapi import status
 from jose import jwt
 from app.config import settings
 from app import schema
-from tests.database import client, session
 import pytest
 
 

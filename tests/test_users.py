@@ -7,7 +7,6 @@ from app.database import get_db, Base
 from app.config import settings
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from alembic import command
 
 SQLALCHEMY_DATABASE_URL = (
     f"postgresql+psycopg2://{settings.database_username}:{settings.database_password}"
@@ -18,10 +17,11 @@ SQLALCHEMY_DATABASE_URL = (
 engine = create_engine(SQLALCHEMY_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base.metadata.create_all(bind=engine)  # create all tables for the test database
 
-
-def override_get_db():
+@pytest.fixture
+def session():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
     try:
         yield db
@@ -29,17 +29,20 @@ def override_get_db():
         db.close()
 
 
-# The create_user endpoint uses db: Session = Depends(get_db).
-# During tests, FastAPI uses override_get_db instead, which uses
-# TestingSessionLocal to connect to the database whose name ends in "_test".
-app.dependency_overrides[get_db] = override_get_db
-
-
 @pytest.fixture
-def client():
-    # run some code before returning the client
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+def client(session):
+    def override_get_db():
+        try:
+            yield session
+        finally:
+            session.close()
+
+    # The create_user endpoint uses db: Session = Depends(get_db).
+    # During tests, FastAPI uses override_get_db instead, which uses
+    # TestingSessionLocal to connect to the database whose name ends in "_test".
+    # app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_db] = override_get_db
+
     yield TestClient(app)
     # can also run some code after the test finishes
     # leave this empty to see data in the test database

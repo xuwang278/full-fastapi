@@ -115,7 +115,7 @@ def delete_post(
     )  # Don't send anything back to the client
 
 
-@router.put("/{id}")
+@router.put("/{id}", response_model=schema.Post)
 def update_post(
     id: int,
     post: schema.PostCreate,

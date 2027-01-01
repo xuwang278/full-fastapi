@@ -5,19 +5,6 @@ from app import schema
 import pytest
 
 
-@pytest.fixture()
-def test_user(client):
-    response = client.post(
-        "/users/",
-        json={
-            "email": "test@example.com",
-            "password": "password123",
-        },
-    )
-    assert response.status_code == status.HTTP_201_CREATED
-    return schema.UserOut(**response.json())
-
-
 def test_root(client):
     response = client.get("/")
     assert response.json().get("message") == "Hello World!"

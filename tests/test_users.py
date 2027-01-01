@@ -57,3 +57,22 @@ def test_login_user(client, test_user):
     assert response.status_code == status.HTTP_200_OK
     assert id == test_user.id
     assert login_res.token_type == "bearer"
+
+
+@pytest.mark.parametrize(
+    "email,password,status_code",
+    [
+        ("test@example.com", "wrongpassword", status.HTTP_403_FORBIDDEN),
+        ("wrong@example.com", "password123", status.HTTP_403_FORBIDDEN),
+    ],
+)
+def test_incorrect_login(client, email, password, status_code):
+    response = client.post(
+        "/login/",
+        data={
+            "username": email,
+            "password": password,
+        },
+    )
+    assert response.status_code == status_code
+    assert response.json().get("detail") == "Invalid credentials"

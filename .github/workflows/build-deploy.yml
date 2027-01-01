@@ -24,7 +24,7 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_DB: ${{ secrets.DATABASE_NAME }}
+          POSTGRES_DB: ${{ secrets.DATABASE_NAME }}_test # must ending with _test because it is used for testings (see conftest.py)
           POSTGRES_USER: ${{ secrets.DATABASE_USERNAME }}
           POSTGRES_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
         ports:
